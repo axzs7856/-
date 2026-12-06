@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排班表小助手</title>
+<style>
+:root{--navy:#173653;--ink:#18324b;--line:#6d8295;--pink:#f8dfe5;--yellow:#fff0b8;--blue:#bce9fb;--green:#d2f2b6;--gray:#d9dee5;--paper:#fff;--bg:#edf2f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182b3c;font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+header{background:var(--navy);color:white;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:22px;margin:0}header span{font-size:13px;opacity:.85}
+.app{max-width:1500px;margin:auto;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}.tab{border:1px solid #c6d1dc;background:white;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:700;color:var(--ink)}.tab.active{background:var(--navy);color:white;border-color:var(--navy)}
+.panel{background:white;border:1px solid #d3dce5;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px #20384b0b}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:end}.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#526577}.field input,.field select,.field textarea{border:1px solid #cbd5df;border-radius:8px;padding:8px 9px;font:inherit;color:#18324b;background:white}.field input[type=color]{height:37px;width:54px;padding:3px}.btn{border:0;background:var(--navy);color:white;border-radius:8px;padding:9px 13px;font-weight:700;cursor:pointer}.btn.secondary{background:#e7edf3;color:#18324b}.btn.danger{background:#a93c49}.btn:disabled{opacity:.45;cursor:not-allowed}
+small.hint{color:#64788a;display:block;margin-top:8px;line-height:1.5}
+.workspace{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.sidebar{display:flex;flex-direction:column;gap:12px}.staff-list{display:flex;flex-direction:column;gap:6px;max-height:440px;overflow:auto}.staff{display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center;padding:7px;border:1px solid #e1e7ed;border-radius:8px}.staff input{min-width:0;width:100%;border:1px solid #d3dce5;border-radius:6px;padding:6px}.staff button{border:0;background:#edf2f6;border-radius:6px;padding:6px;cursor:pointer}
+.preview-wrap{overflow:auto;border:1px solid #d4dde6;border-radius:10px;background:#f8fafc;padding:8px}.preview-wrap canvas{display:block;max-width:100%;height:auto;touch-action:none;background:white;cursor:crosshair}.schedule{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1000px;background:white}.schedule th,.schedule td{border:1px solid var(--line);text-align:center;padding:0;height:39px}.schedule thead th{background:var(--navy);color:white;height:35px;font-size:13px}.schedule thead tr:nth-child(2) th{height:31px;font-size:13px}.schedule .name{width:105px;background:#eaf0f6;font-weight:800}.schedule .time{width:78px;background:#eef3f8;font-weight:800}.schedule td.day{cursor:pointer;position:relative;font-weight:800;font-size:14px}.schedule td.day:hover{outline:2px solid #4c8ec3;outline-offset:-2px}.schedule td .sub{display:block;font-size:11px;font-weight:700;line-height:1.25}.weekend{background:var(--pink)!important}.event{background:var(--yellow)!important}.rest{background:var(--blue)!important;color:#073b78}.support{background:var(--green)!important;color:#185b25}.public{background:var(--gray)!important;color:#303943}.ill{background:#d9b5fa!important;color:#572b86}
+.legend{display:flex;gap:18px;flex-wrap:wrap;padding:12px;border:1px solid #cbd6e1;border-radius:10px;margin-top:10px;font-size:13px;align-items:center}.key{display:flex;align-items:center;gap:7px}.swatch{width:34px;height:23px;border:1px solid #aab8c5;border-radius:5px}
+#imageCanvas{max-width:100%;height:auto;display:block;background:#f5f7f9;border:1px dashed #b9c6d2;border-radius:8px;cursor:crosshair}
+.hidden{display:none!important}.statusbar{font-size:12px;color:#617587;margin-top:8px}.section-title{font-weight:800;color:var(--ink);margin:0 0 9px}.pill{background:#edf2f7;border-radius:99px;padding:3px 8px;font-size:11px;color:#526577}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.sidebar{order:2}.preview{order:1}header h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header><h1>📅 排班表小助手</h1><span>本機操作・自動暫存・PNG 匯出</span></header>
+<div class="app">
+  <div class="tabs">
+    <button class="tab active" data-tab="build">① 建立排班表</button>
+    <button class="tab" data-tab="edit">② 上傳圖片局部修改</button>
+  </div>
+
+  <section id="build">
+    <div class="panel">
+      <div class="toolbar">
+        <label class="field">年份<input id="year" type="number" value="2026" min="2000" max="2100" style="width:100px"></label>
+        <label class="field">月份<input id="month" type="number" value="12" min="1" max="12" style="width:80px"></label>
+        <label class="field">標題<input id="title" value="排班表" style="width:150px"></label>
+        <label class="field">週末底色<select id="weekendMode"><option value="friSat">週五、週六</option><option value="satSun">週六、週日</option><option value="none">不標示</option></select></label>
+        <label class="field">週末顏色<input id="weekendColor" type="color" value="#f8dfe5"></label>
+        <label class="field">活動日顏色<input id="eventColor" type="color" value="#fff0b8"></label>
+        <label class="field">休假顏色<input id="restColor" type="color" value="#bce9fb"></label>
+        <label class="field">支援顏色<input id="supportColor" type="color" value="#d2f2b6"></label>
+        <button class="btn" id="exportSchedule">匯出高清 PNG</button>
+        <button class="btn secondary" id="printSchedule">列印</button>
+      </div>
+      <div class="panel" style="margin-top:12px;margin-bottom:0;background:#f8fafc">
+        <h3 class="section-title">🎨 班表視覺風格</h3>
+        <div class="toolbar">
+          <label class="field">選擇預設風格
+            <select id="themeSelect" style="min-width:190px">
+              <option value="classic">經典深藍・清晰正式</option>
+              <option value="lounge">餐酒館・深酒紅金色</option>
+              <option value="tavern">暖木質・復古酒館</option>
+              <option value="minimal">極簡・灰白清爽</option>
+              <option value="pastel">柔和・粉彩療癒</option>
+              <option value="midnight">夜間・黑金質感</option>
+            </select>
+          </label>
+          <span class="pill" id="themeStatus">選擇風格後會同步更新預覽與匯出圖片</span>
+        </div>
+              </div>
+    </div>
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="panel">
+          <h3 class="section-title">人員管理</h3>
+          <div class="toolbar" style="margin-bottom:9px">
+            <button class="btn" id="addStaff">＋ 新增人員</button>
+            <button class="btn secondary" id="resetData">清空班表</button>
+          </div>
+          <div class="staff-list" id="staffList"></div>
+          <small class="hint">可編輯姓名與上班時間，也能用 ↑ ↓ 調整順序。</small>
+        </div>
+        <div class="panel">
+          <h3 class="section-title">編輯所選人員</h3>
+          <label class="field">目前人員<select id="selectedStaff"></select></label>
+          <label class="field" style="margin-top:8px">套用狀態<select id="status">
+            <option value="blank">空白／一般上班</option><option value="休">休假</option><option value="支">支援</option><option value="公休">公休</option><option value="病">病假</option><option value="代">代班</option><option value="time">特殊時段</option>
+          </select></label>
+          <label class="field" id="timeFields" style="margin-top:8px">特殊時段（例如 01:00～04:00）<input id="shiftTime" value="01:00～04:00"></label>
+          <label class="field" style="margin-top:8px">活動日（日期以逗號分隔）<input id="events" value="15,24,25,31"></label>
+          <div class="toolbar" style="margin-top:10px"><button class="btn secondary" id="clearPerson">清空此人整月</button></div>
+        </div>
+      </aside>
+      <main class="preview">
+        <div class="panel">
+          <h3 class="section-title">排班表預覽 <span class="pill">點格子即可編輯</span></h3>
+          <div class="preview-wrap"><table class="schedule" id="scheduleTable"></table></div>
+          <div class="legend">
+            <div class="key"><span class="swatch" style="background:var(--blue)"></span>休＝休假</div>
+            <div class="key"><span class="swatch" style="background:var(--green)"></span>支＝支援</div>
+            <div class="key"><span class="swatch" style="background:var(--gray)"></span>公休＝公休日</div>
+            <div class="key"><span class="swatch" style="background:var(--pink)"></span>週末底色</div>
+            <div class="key"><span class="swatch" style="background:var(--yellow)"></span>活動日底色</div>
+            <div class="key">空白＝一般上班</div>
+          </div>
+          <div style="margin-top:12px">
+            <label class="field" for="notes"><strong style="font-size:14px;color:#18324b">符號說明／備註</strong>
+              <textarea id="notes" rows="3" placeholder="例如：小妍特殊時段：01:00～04:00；28 日全員公休；其他注意事項……" style="width:100%;resize:vertical"></textarea>
+            </label>
+            <small class="hint">這裡輸入的說明會一起出現在匯出的 PNG 下方，可換行。</small>
+          </div>
+          <div class="statusbar" id="saveStatus">修改會自動暫存在這台裝置的瀏覽器。</div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <section id="edit" class="hidden">
+    <div class="panel">
+      <h3 class="section-title">圖片局部修改</h3>
+      <div class="toolbar">
+        <label class="field">① 上傳原始排班表<input type="file" id="imageFile" accept="image/*"></label>
+        <label class="field">② 選擇操作<select id="editTool">
+          <option value="select">選取／移動</option>
+          <option value="text">放置文字</option>
+          <option value="icon">放置圖案</option>
+          <option value="paint">底色修補筆</option>
+        </select></label>
+        <label class="field">文字內容<input id="editText" value="公休" style="width:120px"></label>
+        <label class="field">文字大小<input id="editFont" type="number" value="24" min="8" max="120" style="width:78px"></label>
+        <label class="field">文字／修補顏色<input id="editColor" type="color" value="#173653"></label>
+        <label class="field">圖案檔案<input type="file" id="iconFile" accept="image/*"></label>
+        <label class="field">修補筆粗細<input id="brushSize" type="number" value="24" min="2" max="200" style="width:78px"></label>
+      </div>
+      <div class="toolbar" style="margin-top:10px">
+        <button class="btn secondary" id="undoEdit" disabled>↶ 復原</button>
+        <button class="btn secondary" id="redoEdit" disabled>↷ 重做</button>
+        <button class="btn secondary" id="deselectObject">取消選取</button>
+        <button class="btn danger" id="deleteObject">刪除選取物件</button>
+        <button class="btn" id="exportEdit">匯出修改後 PNG</button>
+      </div>
+      <small class="hint">操作方式：先上傳圖片，再選工具並點擊圖片。選「選取／移動」後，點選文字或圖案即可拖曳；「底色修補筆」用目前選定的顏色覆蓋瑕疵。每一步都可復原或重做，原始圖片不會被覆寫。</small>
+    </div>
+    <div class="panel">
+      <div class="toolbar" style="margin-bottom:10px">
+        <label class="field">圖案寬度<input id="iconWidth" type="number" value="34" min="8" max="500" style="width:80px"></label>
+        <label class="field">圖案高度<input id="iconHeight" type="number" value="34" min="8" max="500" style="width:80px"></label>
+        <span class="pill">點擊畫布放置；選取工具可拖曳</span>
+      </div>
+      <div class="preview-wrap"><canvas id="imageCanvas"></canvas></div>
+      <div class="statusbar" id="imageStatus">尚未上傳圖片。</div>
+    </div>
+  </section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const defaultStaff=["玉米","小丘","小清","小璇","寶兒","軒軒","嚕咪","小安","小妍"].map((name,i)=>({name,time:i<2?"20:30":"23:00",days:{}}));
+let staff=defaultStaff,selected=0,undoStack=[],image=null,iconImage=null,objects=[],strokes=[],selectedObject=-1,drag=null,activeStroke=null,redoStack=[];
+const weekdays=["日","一","二","三","四","五","六"];
+const themes={
+ classic:{label:"經典深藍",navy:"#173653",ink:"#18324b",line:"#6d8295",name:"#eaf0f6",time:"#eef3f8",notes:"#f8fafc",weekend:"#f8dfe5",event:"#fff0b8",rest:"#bce9fb",support:"#d2f2b6",public:"#d9dee5",headerText:"#ffffff",cellText:"#18324b"},
+ lounge:{label:"餐酒館",navy:"#321b2b",ink:"#3b2632",line:"#9a7b65",name:"#eadfd5",time:"#eadfd5",notes:"#f5eee5",weekend:"#f1dce3",event:"#f3e2b7",rest:"#d7e7e1",support:"#dce8c7",public:"#d7d0cb",headerText:"#f8ead5",cellText:"#3b2632"},
+ tavern:{label:"暖木質酒館",navy:"#4a2d22",ink:"#4a3026",line:"#a88768",name:"#f0e3d2",time:"#f0e3d2",notes:"#fbf4e9",weekend:"#ecd9c8",event:"#f2df9d",rest:"#d6e4dc",support:"#dce8bd",public:"#d8d0c6",headerText:"#fff4e4",cellText:"#4a3026"},
+ minimal:{label:"極簡灰白",navy:"#344454",ink:"#283746",line:"#aab5bf",name:"#edf1f4",time:"#edf1f4",notes:"#f7f9fb",weekend:"#e9edf2",event:"#f5edcf",rest:"#dceaf3",support:"#e1ecd9",public:"#e0e3e6",headerText:"#ffffff",cellText:"#283746"},
+ pastel:{label:"柔和粉彩",navy:"#655675",ink:"#443a50",line:"#b5a9c2",name:"#f0eaf5",time:"#f0eaf5",notes:"#fbf8fd",weekend:"#f6e2ec",event:"#fff0c9",rest:"#dceefa",support:"#e2f1dc",public:"#e5e0e8",headerText:"#ffffff",cellText:"#443a50"},
+ midnight:{label:"黑金質感",navy:"#17191f",ink:"#27252a",line:"#9b8355",name:"#e6dfd1",time:"#e6dfd1",notes:"#f3eee4",weekend:"#eadfe0",event:"#f0dfae",rest:"#d8e4df",support:"#e2e7d1",public:"#d8d3cb",headerText:"#f5e7c4",cellText:"#27252a"}
+};
+function activeTheme(){return themes[$("themeSelect")?.value]||themes.classic}
+function applyTheme(id,notify=true){
+ const t=themes[id]||themes.classic;
+ $("themeSelect").value=Object.keys(themes).includes(id)?id:"classic";
+ $("weekendColor").value=t.weekend;$("eventColor").value=t.event;$("restColor").value=t.rest;$("supportColor").value=t.support;
+ const root=document.documentElement.style;
+ root.setProperty("--navy",t.navy);root.setProperty("--ink",t.ink);root.setProperty("--line",t.line);
+ root.setProperty("--pink",t.weekend);root.setProperty("--yellow",t.event);root.setProperty("--blue",t.rest);root.setProperty("--green",t.support);root.setProperty("--gray",t.public);
+ if(notify)$("themeStatus").textContent=`已套用「${t.label}」風格；排班內容保持不變。`;
+ if(typeof render==="function")render();
+ if(typeof save==="function")save();
+}
+function daysInMonth(){return new Date(+$("year").value,+$("month").value,0).getDate()}
+function dateWeekday(day){return new Date(+$("year").value,+$("month").value-1,day).getDay()}
+function getEvents(){return $("events").value.split(/[,，\s]+/).map(Number).filter(n=>n>0)}
+function bgFor(day){if(getEvents().includes(day))return $("eventColor").value;let w=dateWeekday(day),mode=$("weekendMode").value;if((mode==="friSat"&&(w===5||w===6))||(mode==="satSun"&&(w===0||w===6)))return $("weekendColor").value;return "#ffffff"}
+function save(){try{localStorage.setItem("shift-helper-v1",JSON.stringify({staff,year:$("year").value,month:$("month").value,events:$("events").value,notes:$("notes")?.value||"",theme:$("themeSelect")?.value||"classic"}));$("saveStatus").textContent="已自動暫存 ✓"}catch(e){}}
+function load(){try{let x=JSON.parse(localStorage.getItem("shift-helper-v1"));if(x){staff=x.staff||staff;$("year").value=x.year||2026;$("month").value=x.month||12;$("events").value=x.events||"15,24,25,31";if($("notes"))$("notes").value=x.notes||"";if($("themeSelect"))$("themeSelect").value=x.theme||"classic";}}catch(e){}}
+function drawStaffList(){
+ $("staffList").innerHTML="";
+ staff.forEach((s,i)=>{let div=document.createElement("div");div.className="staff";
+ let name=document.createElement("input");name.value=s.name;name.title="姓名";name.onchange=()=>{s.name=name.value;render();save()};
+ let time=document.createElement("input");time.value=s.time;time.title="上班時間";time.style.width="72px";time.onchange=()=>{s.time=time.value;render();save()};
+ let up=document.createElement("button");up.textContent="↑";up.disabled=i===0;up.onclick=()=>moveStaff(i,-1);
+ let down=document.createElement("button");down.textContent="↓";down.disabled=i===staff.length-1;down.onclick=()=>moveStaff(i,1);
+ let del=document.createElement("button");del.textContent="×";del.title="刪除人員";del.onclick=()=>{if(confirm("確定刪除 "+s.name+"？")){staff.splice(i,1);selected=Math.min(selected,staff.length-1);render();save()}};
+ div.append(name,time,up,down,del);$("staffList").append(div);
+ });
+ $("selectedStaff").innerHTML=staff.map((s,i)=>`<option value="${i}">${escapeHtml(s.name)}</option>`).join("");$("selectedStaff").value=selected;
+}
+function moveStaff(i,delta){let j=i+delta;[staff[i],staff[j]]=[staff[j],staff[i]];selected=j;render();save()}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+ drawStaffList();let n=daysInMonth(),html="<thead><tr><th rowspan='2' class='name'>姓名</th>";
+ for(let d=1;d<=n;d++){let w=dateWeekday(d),cls=(($("weekendMode").value==="friSat"&&(w===5||w===6))||($("weekendMode").value==="satSun"&&(w===0||w===6)))?"weekend":"";if(getEvents().includes(d))cls="event";html+=`<th class="${cls}">${weekdays[w]}</th>`}
+ html+="<th rowspan='2' class='time'>上班時間</th></tr><tr>";
+ for(let d=1;d<=n;d++){let w=dateWeekday(d),cls=(($("weekendMode").value==="friSat"&&(w===5||w===6))||($("weekendMode").value==="satSun"&&(w===0||w===6)))?"weekend":"";if(getEvents().includes(d))cls="event";html+=`<th class="${cls}">${d}</th>`}
+ html+="</tr></thead><tbody>";
+ staff.forEach((s,i)=>{html+=`<tr><th class="name">${escapeHtml(s.name)}</th>`;for(let d=1;d<=n;d++){let v=s.days[d]||"",cls="day",bg=bgFor(d);if(v==="休")cls+=" rest";else if(v==="支")cls+=" support";else if(v==="公休")cls+=" public";else if(v==="病")cls+=" ill";else if(v==="代")cls+=" support";else if(bg!=="#ffffff")cls+=" "+(getEvents().includes(d)?"event":"weekend");let content=v==="time"?`<span class="sub">${escapeHtml(s.days[d+"_label"]||"")}</span>`:escapeHtml(v);html+=`<td class="${cls}" data-row="${i}" data-day="${d}" style="background:${v?"":bg}">${content}</td>`}html+=`<th class="time">${escapeHtml(s.time)}</th></tr>`});
+ html+="</tbody>";$("scheduleTable").innerHTML=html;
+ $("scheduleTable").querySelectorAll("td.day").forEach(td=>td.onclick=()=>{let r=+td.dataset.row,d=+td.dataset.day,s=staff[r],status=$("status").value;if(status==="blank"){delete s.days[d];delete s.days[d+"_label"]}else if(status==="time"){s.days[d]="time";s.days[d+"_label"]=$("shiftTime").value}else{s.days[d]=status;delete s.days[d+"_label"]}render();save()});
+}
+function snapshot(){undoStack.push(JSON.stringify({objects,strokes}));if(undoStack.length>30)undoStack.shift()}
+function switchTab(tab){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));$("build").classList.toggle("hidden",tab!=="build");$("edit").classList.toggle("hidden",tab!=="edit")}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+["year","month","events","weekendMode","weekendColor","eventColor","restColor","supportColor"].forEach(id=>$(id).addEventListener("change",()=>{render();save()}));
+$("notes").addEventListener("input",save);
+$("themeSelect").addEventListener("change",()=>applyTheme($("themeSelect").value));
+$("selectedStaff").onchange=()=>selected=+$("selectedStaff").value;
+$("addStaff").onclick=()=>{staff.push({name:"新同事",time:"23:00",days:{}});selected=staff.length-1;render();save()};
+$("resetData").onclick=()=>{if(confirm("清空所有人員班別？")){staff.forEach(s=>s.days={});render();save()}};
+$("clearPerson").onclick=()=>{if(staff[selected]){staff[selected].days={};render();save()}};
+
+$("exportSchedule").onclick=()=>exportTable();
+$("printSchedule").onclick=()=>window.print();
+function exportTable(){
+ const n=daysInMonth(), rowH=58, titleH=74, weekH=34, dateH=38, nameW=142, dayW=48, timeW=118, theme=activeTheme();
+ const notesText=$("notes").value.trim();
+ const noteLines=notesText?notesText.split(/\r?\n/):["符號說明：休＝休假　支＝支援　公休＝公休日　空白＝一般上班"];
+ const notesH=Math.max(92, 42+noteLines.length*24);
+ const W=nameW+n*dayW+timeW, gridTop=titleH+weekH+dateH;
+ const H=gridTop+staff.length*rowH+notesH;
+ const c=document.createElement("canvas");c.width=W*2;c.height=H*2;
+ const x=c.getContext("2d");x.scale(2,2);
+ x.fillStyle="#ffffff";x.fillRect(0,0,W,H);
+
+ // Title band — separate from the calendar header so no date row is clipped.
+ x.fillStyle=theme.navy;x.fillRect(0,0,W,titleH);
+ x.fillStyle=theme.headerText;x.textAlign="left";x.textBaseline="middle";
+ x.font="bold 29px sans-serif";
+ x.fillText(`${$("year").value} 年 ${$("month").value} 月 ${$("title").value||"排班表"}`,18,titleH/2);
+
+ // Weekday and date header rows.
+ const headerY=titleH;
+ x.fillStyle=theme.navy;x.fillRect(0,headerY,nameW,weekH+dateH);
+ x.fillRect(nameW+n*dayW,headerY,timeW,weekH+dateH);
+ x.fillStyle=theme.headerText;x.textAlign="center";x.textBaseline="middle";
+ x.font="bold 16px sans-serif";x.fillText("姓名",nameW/2,headerY+(weekH+dateH)/2);
+ x.fillText("上班時間",nameW+n*dayW+timeW/2,headerY+(weekH+dateH)/2);
+
+ for(let d=1;d<=n;d++){
+   const xx=nameW+(d-1)*dayW, w=dateWeekday(d), bg=bgFor(d);
+   x.fillStyle=theme.navy;x.fillRect(xx,headerY,dayW,weekH);
+   x.fillStyle=bg;x.fillRect(xx,headerY+weekH,dayW,dateH);
+   x.fillStyle="#ffffff";x.font="bold 14px sans-serif";x.fillText(weekdays[w],xx+dayW/2,headerY+weekH/2);
+   x.fillStyle=theme.cellText;x.font="bold 16px sans-serif";x.fillText(String(d),xx+dayW/2,headerY+weekH+dateH/2);
+ }
+
+ // Staff rows.
+ staff.forEach((s,i)=>{
+   const y=gridTop+i*rowH;
+   x.fillStyle=theme.name;x.fillRect(0,y,nameW,rowH);
+   x.fillStyle=theme.ink;x.font="bold 18px sans-serif";x.textAlign="center";x.textBaseline="middle";
+   x.fillText(s.name,nameW/2,y+rowH/2);
+   for(let d=1;d<=n;d++){
+     const xx=nameW+(d-1)*dayW,v=s.days[d]||"";
+     let fill=bgFor(d);
+     if(v==="休")fill=theme.rest;
+     else if(v==="支"||v==="代")fill=theme.support;
+     else if(v==="公休")fill=theme.public;
+     else if(v==="病")fill="#d9b5fa";
+     x.fillStyle=fill;x.fillRect(xx,y,dayW,rowH);
+     x.fillStyle=theme.cellText;x.textAlign="center";x.textBaseline="middle";
+     if(v==="time"){
+       const parts=(s.days[d+"_label"]||"").split(/[～~\-]/);
+       x.font="bold 12px sans-serif";
+       if(parts.length>=2){x.fillText(parts[0].trim(),xx+dayW/2,y+rowH/2-9);x.fillText(parts[1].trim(),xx+dayW/2,y+rowH/2+10)}
+       else x.fillText(s.days[d+"_label"]||"",xx+dayW/2,y+rowH/2);
+     }else{
+       x.font="bold 17px sans-serif";x.fillText(v,xx+dayW/2,y+rowH/2);
+     }
+   }
+   const tx=nameW+n*dayW;
+   x.fillStyle=theme.time;x.fillRect(tx,y,timeW,rowH);
+   x.fillStyle=theme.ink;x.font="bold 17px sans-serif";x.textAlign="center";x.fillText(s.time,tx+timeW/2,y+rowH/2);
+ });
+
+ // Notes area beneath the table.
+ const notesY=gridTop+staff.length*rowH;
+ x.fillStyle=theme.notes;x.fillRect(0,notesY,W,notesH);
+ x.fillStyle=theme.ink;x.textAlign="left";x.textBaseline="top";
+ x.font="bold 18px sans-serif";x.fillText("符號說明／備註",14,notesY+12);
+ x.font="14px sans-serif";x.fillStyle="#263d52";
+ let yy=notesY+40;
+ noteLines.forEach(line=>{
+   // Wrap long notes to fit within the image width.
+   const words=Array.from(line);let current="";
+   for(const ch of words){
+     const test=current+ch;
+     if(x.measureText(test).width>W-30&&current){x.fillText(current,14,yy);yy+=22;current=ch}
+     else current=test;
+   }
+   if(current){x.fillText(current,14,yy);yy+=22}
+ });
+
+ // Draw selected watermark composition after fills and before grid lines, so it can appear in the chosen zones.
+
+ // Full header grid: weekday/date separator and every vertical divider are redrawn last for crisp visibility.
+ x.strokeStyle=theme.line;x.lineWidth=1;
+ for(let i=0;i<=staff.length;i++){const y=gridTop+i*rowH;x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke()}
+ x.beginPath();x.moveTo(nameW,headerY+weekH);x.lineTo(nameW+n*dayW,headerY+weekH);x.stroke();
+ x.beginPath();x.moveTo(0,gridTop);x.lineTo(W,gridTop);x.stroke();
+ for(let d=0;d<=n;d++){const xx=nameW+d*dayW;x.beginPath();x.moveTo(xx,headerY);x.lineTo(xx,notesY);x.stroke()}
+ // Outer edges and merged name/time columns.
+ [0,nameW,nameW+n*dayW,W].forEach(xx=>{x.beginPath();x.moveTo(xx,headerY);x.lineTo(xx,notesY);x.stroke()});
+ x.strokeStyle=theme.navy;x.lineWidth=3;x.strokeRect(0,headerY,W,notesY-headerY);
+ x.strokeRect(0,notesY,W,notesH);
+
+ const a=document.createElement("a");
+ a.download=`${$("year").value}年${$("month").value}月排班表.png`;
+ a.href=c.toDataURL("image/png");a.click();
+}
+// Image editor — object-aware history, accurate hit testing, touch-friendly controls.
+const canvas=$("imageCanvas"),ctx=canvas.getContext("2d");
+function cloneEditorState(){
+ return {objects:objects.map(o=>({...o})),strokes:strokes.map(st=>({...st,points:st.points.map(p=>({...p}))}))};
+}
+function restoreEditorState(state){
+ objects=state.objects.map(o=>({...o}));strokes=state.strokes.map(st=>({...st,points:st.points.map(p=>({...p}))}));
+ selectedObject=-1;activeStroke=null;drawImageEditor();updateHistoryButtons();
+}
+function snapshot(){
+ undoStack.push(cloneEditorState());if(undoStack.length>50)undoStack.shift();redoStack=[];
+ updateHistoryButtons();
+}
+function updateHistoryButtons(){
+ $("undoEdit").disabled=undoStack.length===0;
+ $("redoEdit").disabled=redoStack.length===0;
+}
+function undoEditor(){
+ if(!undoStack.length)return;redoStack.push(cloneEditorState());restoreEditorState(undoStack.pop());
+}
+function redoEditor(){
+ if(!redoStack.length)return;undoStack.push(cloneEditorState());restoreEditorState(redoStack.pop());
+}
+function fitCanvas(){
+ if(!image)return;canvas.width=image.naturalWidth||image.width;canvas.height=image.naturalHeight||image.height;
+ drawImageEditor();
+}
+function textBounds(o){
+ ctx.save();ctx.font=`bold ${o.size}px sans-serif`;
+ const m=ctx.measureText(o.text||"");
+ const w=Math.max(m.width, o.size*0.5);
+ ctx.restore();
+ // A generous centered hit area makes small text easier to select with a mouse or finger.
+ return {x:o.x-4,y:o.y-o.size*0.75,w:w+8,h:o.size*1.5};
+}
+function objectBounds(o){
+ return o.type==="icon"?{x:o.x-4,y:o.y-4,w:o.w+8,h:o.h+8}:textBounds(o);
+}
+function drawImageEditor(){
+ if(!image)return;
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+ strokes.forEach(st=>{
+   if(!st.points.length)return;
+   ctx.save();ctx.strokeStyle=st.color;ctx.lineWidth=st.size;ctx.lineCap="round";ctx.lineJoin="round";
+   ctx.beginPath();st.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+   if(st.points.length===1){ctx.lineTo(st.points[0].x+0.01,st.points[0].y+0.01)}
+   ctx.stroke();ctx.restore();
+ });
+ objects.forEach((o,i)=>{
+   if(o.type==="text"){
+     ctx.save();ctx.font=`bold ${o.size}px sans-serif`;ctx.fillStyle=o.color;ctx.textBaseline="middle";ctx.fillText(o.text,o.x,o.y);ctx.restore();
+   }else if(o.type==="icon"&&o.img){
+     ctx.drawImage(o.img,o.x,o.y,o.w,o.h);
+   }
+   if(i===selectedObject){
+     const b=objectBounds(o);ctx.save();ctx.strokeStyle="#1685d0";ctx.lineWidth=Math.max(2,canvas.width/900);
+     ctx.setLineDash([7,5]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);ctx.restore();
+   }
+ });
+}
+function pos(e){
+ const r=canvas.getBoundingClientRect();
+ return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};
+}
+function setImageStatus(msg){$("imageStatus").textContent=msg}
+$("imageFile").onchange=e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ if(!f.type.startsWith("image/")){setImageStatus("請選擇 PNG、JPG 或 WEBP 圖片。");return}
+ const u=URL.createObjectURL(f),next=new Image();
+ next.onload=()=>{
+   if(image?.src?.startsWith("blob:"))URL.revokeObjectURL(image.src);
+   image=next;objects=[];strokes=[];undoStack=[];redoStack=[];selectedObject=-1;fitCanvas();updateHistoryButtons();
+   setImageStatus(`已載入：${f.name}（${image.width} × ${image.height}）。選擇工具後即可在圖片上操作。`);
+ };
+ next.onerror=()=>setImageStatus("圖片讀取失敗，請改用 PNG、JPG 或 WEBP。");
+ next.src=u;
+};
+$("iconFile").onchange=e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ const u=URL.createObjectURL(f),next=new Image();
+ next.onload=()=>{
+   if(iconImage?.src?.startsWith("blob:"))URL.revokeObjectURL(iconImage.src);
+   iconImage=next;setImageStatus(`圖案已載入：${f.name}。切換「放置圖案」後點擊圖片即可新增。`);
+   $("editTool").value="icon";
+ };
+ next.onerror=()=>setImageStatus("圖案讀取失敗，請確認檔案格式。");
+ next.src=u;
+};
+canvas.addEventListener("pointerdown",e=>{
+ if(!image){setImageStatus("請先上傳原始圖片。");return}
+ const p=pos(e),tool=$("editTool").value;
+ if(tool==="text"){
+   const text=$("editText").value.trim();if(!text){setImageStatus("請先輸入要放置的文字。");$("editText").focus();return}
+   snapshot();objects.push({type:"text",x:p.x,y:p.y,text,size:Math.max(8,+$("editFont").value||24),color:$("editColor").value});
+   selectedObject=objects.length-1;drawImageEditor();setImageStatus("文字已新增。切換「選取／移動」即可拖曳調整位置。");
+ }else if(tool==="icon"){
+   if(!iconImage){setImageStatus("請先選擇圖案檔案，再點擊圖片放置。");return}
+   snapshot();const w=Math.max(8,+$("iconWidth").value||34),h=Math.max(8,+$("iconHeight").value||34);
+   objects.push({type:"icon",x:p.x,y:p.y,w,h,img:iconImage});selectedObject=objects.length-1;drawImageEditor();
+   setImageStatus("圖案已新增。切換「選取／移動」即可拖曳調整位置。");
+ }else if(tool==="select"){
+   let hit=-1;
+   for(let i=objects.length-1;i>=0;i--){
+     const b=objectBounds(objects[i]);
+     if(p.x>=b.x-3&&p.x<=b.x+b.w+3&&p.y>=b.y-3&&p.y<=b.y+b.h+3){hit=i;break}
+   }
+   selectedObject=hit;
+   if(hit>=0){snapshot();drag={x:p.x-objects[hit].x,y:p.y-objects[hit].y};canvas.setPointerCapture(e.pointerId);setImageStatus("已選取物件，拖曳即可移動。")}
+   else{drag=null;setImageStatus("沒有選到物件。請點文字或圖案本身；新增物件不會影響原圖。")}
+   drawImageEditor();
+ }else if(tool==="paint"){
+   snapshot();activeStroke={color:$("editColor").value,size:Math.max(2,+$("brushSize").value||24),points:[p]};strokes.push(activeStroke);
+   canvas.setPointerCapture(e.pointerId);drawImageEditor();setImageStatus("正在使用底色修補筆。可調整顏色與粗細，塗錯可按復原。");
+ }
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!image)return;const p=pos(e);
+ if(drag&&selectedObject>=0){
+   objects[selectedObject].x=p.x-drag.x;objects[selectedObject].y=p.y-drag.y;drawImageEditor();
+ }else if(activeStroke){
+   activeStroke.points.push(p);drawImageEditor();
+ }
+});
+function finishPointer(){drag=null;activeStroke=null}
+canvas.addEventListener("pointerup",finishPointer);
+canvas.addEventListener("pointercancel",finishPointer);
+$("deleteObject").onclick=()=>{
+ if(selectedObject<0){setImageStatus("請先用「選取／移動」點選一個文字或圖案。");return}
+ snapshot();objects.splice(selectedObject,1);selectedObject=-1;drawImageEditor();setImageStatus("選取物件已刪除。");
+};
+$("deselectObject").onclick=()=>{selectedObject=-1;drawImageEditor();setImageStatus("已取消選取。")};
+$("undoEdit").onclick=undoEditor;$("redoEdit").onclick=redoEditor;
+$("exportEdit").onclick=()=>{
+ if(!image){setImageStatus("請先上傳原始圖片。");return}
+ const c=document.createElement("canvas");c.width=image.width;c.height=image.height;
+ const x=c.getContext("2d");x.drawImage(image,0,0);
+ strokes.forEach(st=>{
+   if(!st.points.length)return;x.save();x.strokeStyle=st.color;x.lineWidth=st.size;x.lineCap="round";x.lineJoin="round";
+   x.beginPath();st.points.forEach((p,i)=>i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y));
+   if(st.points.length===1)x.lineTo(st.points[0].x+0.01,st.points[0].y+0.01);
+   x.stroke();x.restore();
+ });
+ objects.forEach(o=>{
+   if(o.type==="text"){x.save();x.font=`bold ${o.size}px sans-serif`;x.fillStyle=o.color;x.textBaseline="middle";x.fillText(o.text,o.x,o.y);x.restore()}
+   else if(o.type==="icon"&&o.img)x.drawImage(o.img,o.x,o.y,o.w,o.h);
+ });
+ const a=document.createElement("a");a.download="排班表_局部修改.png";a.href=c.toDataURL("image/png");a.click();
+ setImageStatus("已匯出修改後 PNG。原始圖片保持不變。");
+};
+load();applyTheme($("themeSelect").value,false);render();
+</script>
+</body>
+</html>
